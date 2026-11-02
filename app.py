@@ -23,7 +23,7 @@ JWT_API = "https://toxic-jwt-api-gen-leaks.vercel.app/token"
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
-    "client_bp": "https://clientbp.ggpolarbear.com",
+    "client_bp": "https://clientbp.ppmainecoonghj.com",
     "client_us": "https://client.us.freefiremobile.com"
 }
 
