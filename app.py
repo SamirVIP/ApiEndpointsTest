@@ -28,48 +28,23 @@ CLIENTS = {
     "client_us": "https://client.us.freefiremobile.com"
 }
 
-# Region-to-client mapping is public configuration. Keep account credentials
-# in Vercel Environment Variables, never in source control.
-REGION_CLIENTS = {
-    "ind": CLIENTS["client_ind"],
-    "br": CLIENTS["client_us"],
-    "na": CLIENTS["client_us"],
-    "sac": CLIENTS["client_us"],
-    "latam": CLIENTS["client_us"],
-    "mea": CLIENTS["client_bp"],
-    "vn": CLIENTS["client_bp"],
-    "bd": CLIENTS["client_bp"],
-    "pk": CLIENTS["client_bp"],
-    "sg": CLIENTS["client_bp"],
-    "id": CLIENTS["client_bp"],
-    "cis": CLIENTS["client_bp"],
-    "th": CLIENTS["client_bp"],
-    "tw": CLIENTS["client_bp"],
-    "eu": CLIENTS["client_bp"]
+REGIONS = {
+    "ind": {"client": CLIENTS["client_ind"], "uid": "4258906717", "password": "RockingGamerz65-1WDTR63DX"},
+    "br": {"client": CLIENTS["client_us"], "uid": "4113330289", "password": "FA684A835410A8AFFE785552154AD87A4CB928C03D8870DEE37AB7C019B2D162"},
+    "na": {"client": CLIENTS["client_us"], "uid": "4139196327", "password": "FA680B796474B22907BFD3DF2AFA29577FA43C5B2068417AA24453F25212B854"},
+    "sac": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
+    "latam": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
+    "mea": {"client": CLIENTS["client_bp"], "uid": "4103849657", "password": "EF315D040E99F9B63D79C7AEE6DC697F297D298EF384BAA4E50E003DB56514C4"},
+    "vn": {"client": CLIENTS["client_bp"], "uid": "3688702515", "password": "18E3450FC131F6414A775896EDA8075A37818FEFEE7A795ED4BC7764346A5EEF"},
+    "bd": {"client": CLIENTS["client_bp"], "uid": "4139230703", "password": "6C2D5409593C61CFD31CDA18146054D05E72F261F24343CDEA75AEF38ADF5C95"},
+    "pk": {"client": CLIENTS["client_bp"], "uid": "4139224003", "password": "1812098F2587DCAEF5CC21EAD93FAA751D212CD81C586CFD4B4F48C1B49D2A88"},
+    "sg": {"client": CLIENTS["client_bp"], "uid": "4139211052", "password": "3BA22FEF36B7118B9FB1E1EB3E5A6DD84BDE696BD66B494269496E9834F00F3B"},
+    "id": {"client": CLIENTS["client_bp"], "uid": "4109659017", "password": "7CE44389FE7D03FF892E682D00C5BE586B12789019CCCB466080CED41806DBAB"},
+    "cis": {"client": CLIENTS["client_bp"], "uid": "3437100093", "password": "BIQQMXFAUK7MU1BSFEN1EGSNFBVPMX46VQ5BE1TJHARZHGVAVHAKIXBHUMWIBF2J"},
+    "th": {"client": CLIENTS["client_bp"], "uid": "4113415247", "password": "2542DD73DD60B33E183C6A894F9F6A2FC7DAEC457B826C71D44BFD4470788BBB"},
+    "tw": {"client": CLIENTS["client_bp"], "uid": "4113375272", "password": "6AB01F7FB110A4C9EB95DBA21BD0E63E622DF8E566157811910F81E54394A17D"},
+    "eu": {"client": CLIENTS["client_bp"], "uid": "4139177376", "password": "E29B0A5C48E8B426BE3E9D977927606842310E2F14EB108F2B5D7F73D9C4B105"}
 }
-
-def get_region_data(region):
-    """Load region credentials from the Vercel environment, not source code.
-
-    GARENA_REGION_CREDENTIALS must be a JSON object keyed by region, e.g.
-    {"bd": {"uid": "...", "password": "..."}}.
-    """
-    raw = os.getenv("GARENA_REGION_CREDENTIALS", "").strip()
-    if not raw:
-        raise ValueError("Missing Vercel environment variable GARENA_REGION_CREDENTIALS")
-    try:
-        credentials = json.loads(raw)
-    except json.JSONDecodeError:
-        raise ValueError("GARENA_REGION_CREDENTIALS must contain valid JSON")
-    item = credentials.get(region) if isinstance(credentials, dict) else None
-    if not isinstance(item, dict):
-        raise ValueError(f"No credentials configured for region '{region}'")
-    uid = str(item.get("uid", "")).strip()
-    password = str(item.get("password", "")).strip()
-    if not uid or not password:
-        raise ValueError(f"Region '{region}' must include both uid and password")
-    return {"client": REGION_CLIENTS[region], "uid": uid, "password": password}
-
 
 ENDPOINT_HEX_PAYLOADS = {
     "logingetdesc": "19d87e64f15e9db87392bc99506f0b94",
@@ -568,7 +543,7 @@ def run_script():
         api_name = request.args.get("name")
         version_param = request.args.get("version")
 
-        if server not in REGION_CLIENTS:
+        if server not in REGIONS:
             return jsonify({
                 "error": f"Invalid server region '{server}'"
             }), 400
@@ -596,15 +571,7 @@ def run_script():
             else get_release_version()
         )
 
-        try:
-            region_data = get_region_data(server)
-        except ValueError as config_error:
-            return jsonify({
-                "success": False,
-                "error": str(config_error),
-                "stage": "configuration",
-                "server": server
-            }), 503
+        region_data = REGIONS[server]
 
         # ========================================================
         # JWT: WAIT FOR REAL RESPONSE
