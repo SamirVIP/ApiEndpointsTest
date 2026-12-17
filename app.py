@@ -20,7 +20,7 @@ app = Flask(__name__)
 
 VERSION_API = "https://ff-version.vercel.app/update"
 DECODER_API = "https://protobuf-decoder-seven.vercel.app/decode"
-JWT_API = "https://jwt-gen-api-lwte.onrender.com/token"
+JWT_API = "https://toxicff-jwt-ob56.vercel.app/token"
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
