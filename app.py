@@ -232,33 +232,70 @@ def get_token(region_data, release_version=None):
             except ValueError:
                 data = None
 
-            token = None
-            if isinstance(data, str):
-                token = data.strip()
-            elif isinstance(data, dict):
-                token = data.get("token")
-                if not token and isinstance(data.get("data"), dict):
-                    token = data["data"].get("token")
-                if not token and isinstance(data.get("result"), dict):
-                    token = data["result"].get("token")
-                if not token:
-                    for key in ("error", "message", "detail", "msg", "reason"):
-                        if data.get(key) not in (None, ""):
-                            return None, f"JWT API error: {str(data[key])[:500]}"
+            # Providers use different response names and nesting levels.
+            # Search only known token fields; never treat arbitrary text as a JWT.
+            token_keys = ("token", "jwt", "access_token", "accessToken", "auth_token")
+            error_keys = ("error", "message", "detail", "msg", "reason")
+
+            def is_jwt(value):
+                if not isinstance(value, str):
+                    return False
+                value = value.strip().strip('"')
+                parts = value.split(".")
+                return len(parts) == 3 and all(parts)
+
+            def find_jwt(obj, depth=0):
+                if depth > 8:
+                    return None
+                if isinstance(obj, str):
+                    return obj.strip().strip('"') if is_jwt(obj.strip().strip('"')) else None
+                if isinstance(obj, dict):
+                    # Prefer explicit token fields before descending into wrappers.
+                    for key in token_keys:
+                        value = obj.get(key)
+                        if is_jwt(value.strip().strip('"')) if isinstance(value, str) else False:
+                            return value.strip().strip('"')
+                    for value in obj.values():
+                        found = find_jwt(value, depth + 1)
+                        if found:
+                            return found
+                elif isinstance(obj, list):
+                    for value in obj:
+                        found = find_jwt(value, depth + 1)
+                        if found:
+                            return found
+                return None
+
+            token = find_jwt(data)
+            if not token and data is None:
+                plain_body = (response.text or "").strip().strip('"')
+                if is_jwt(plain_body):
+                    token = plain_body
+
+            if token:
+                print(f"[JWT] JWT received on attempt {attempt}")
+                return token, None
+
+            # Return safe diagnostics (JSON type and field names only); do not
+            # expose response bodies, credentials, or possible secret values.
+            if isinstance(data, dict):
+                shape = "JSON object; fields=" + ",".join(str(k) for k in list(data.keys())[:20])
+                for key in error_keys:
+                    value = data.get(key)
+                    if isinstance(value, (str, int, float)) and str(value).strip():
+                        last_error = f"JWT API returned HTTP 200 without a JWT; provider message: {str(value)[:250]}"
+                        break
+                else:
+                    last_error = "JWT API returned HTTP 200 but no recognized JWT field was found (" + shape + ")"
+            elif isinstance(data, list):
+                last_error = f"JWT API returned HTTP 200 with a JSON list ({len(data)} item(s)) but no JWT"
+            elif isinstance(data, str):
+                last_error = "JWT API returned HTTP 200 with a string that is not a three-part JWT"
             elif data is None:
-                token = (response.text or "").strip().strip('"')
-
-            if isinstance(token, str):
-                token = token.strip()
-                # This endpoint is expected to return a JWT (three segments).
-                # Reject plain error text accidentally returned with HTTP 200.
-                if token.count(".") == 2 and all(token.split(".")):
-                    print(f"[JWT] JWT received on attempt {attempt}")
-                    return token, None
-
-            last_error = (
-                "JWT API returned HTTP 200 but no valid three-part JWT was present"
-            )
+                content_type = response.headers.get("Content-Type", "unknown")
+                last_error = f"JWT API returned HTTP 200 but body was not valid JSON or JWT (Content-Type: {content_type})"
+            else:
+                last_error = f"JWT API returned HTTP 200 with unsupported response type: {type(data).__name__}"
 
         except requests.exceptions.Timeout:
             last_error = "JWT API request timed out"
