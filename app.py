@@ -317,6 +317,26 @@ def get_token(region_data, release_version=None):
 # HELPERS
 # ============================================================
 
+def post_garena_with_retry(url, headers, raw_payload, allow_500_retry=False):
+    """Send a POST request to Garena with bounded backoff retry on transient 5xx errors."""
+    backoffs = (0.5, 1.5)
+    response = None
+    for attempt in range(len(backoffs) + 1):
+        response = SESSION.post(
+            url,
+            headers=headers,
+            data=raw_payload,
+            timeout=(10, 30),
+        )
+        retryable = response.status_code in (502, 503, 504) or (
+            allow_500_retry and response.status_code == 500
+        )
+        if not retryable or attempt == len(backoffs):
+            return response
+        time.sleep(backoffs[attempt])
+    return response
+
+
 def decompress_data(data):
     try:
         return gzip.decompress(data)
@@ -379,7 +399,7 @@ def sanitize_and_format_url(val):
     if not val or not isinstance(val, str):
         return None
 
-    cleaned = val.strip('\'"* \t\n\r')
+    cleaned = val.strip(\'\'"* \t\n\r\')
 
     if not cleaned:
         return None
@@ -523,6 +543,7 @@ def run_script():
         server = request.args.get("server", "ind").lower()
         api_name = request.args.get("name")
         version_param = request.args.get("version")
+        payload_override = (request.args.get("payload") or "").strip()
 
         if server not in REGIONS:
             return jsonify({
@@ -541,8 +562,9 @@ def run_script():
         )
 
         clean_api_name = api_path.split("/")[-1]
+        allow_500_retry = clean_api_name.lower().startswith("get")
 
-        payload_hex = get_payload_for_endpoint(
+        payload_hex = payload_override or get_payload_for_endpoint(
             clean_api_name
         )
 
@@ -588,11 +610,11 @@ def run_script():
         try:
             raw_payload = binascii.unhexlify(payload_hex)
 
-            response = SESSION.post(
+            response = post_garena_with_retry(
                 url,
-                headers=headers,
-                data=raw_payload,
-                timeout=(10, 30)
+                headers,
+                raw_payload,
+                allow_500_retry=allow_500_retry
             )
 
         except requests.exceptions.Timeout:
@@ -609,6 +631,12 @@ def run_script():
                 "error": f"Garena Connection Fault: {str(req_err)}",
                 "stage": "garena"
             }), 502
+
+        except (binascii.Error, ValueError) as hex_err:
+            return jsonify({
+                "error": f"Invalid hex payload: {str(hex_err)}",
+                "stage": "payload"
+            }), 400
 
         # ========================================================
         # TOKEN REFRESH ON 401
@@ -638,11 +666,11 @@ def run_script():
             headers["Authorization"] = f"Bearer {token}"
 
             try:
-                response = SESSION.post(
+                response = post_garena_with_retry(
                     url,
-                    headers=headers,
-                    data=raw_payload,
-                    timeout=(10, 30)
+                    headers,
+                    raw_payload,
+                    allow_500_retry=allow_500_retry
                 )
 
             except requests.exceptions.Timeout:
@@ -665,6 +693,13 @@ def run_script():
             # Include a short upstream explanation for diagnosis, but never
             # include request headers or the bearer token in the response.
             upstream_detail = safe_error_text(response)
+            content_type = response.headers.get("Content-Type", "unknown")
+            print(
+                f"[GARANA] HTTP {response.status_code} server={server} "
+                f"path={api_path} ver={release_version} ct={content_type} "
+                f"bytes={len(response.content)} detail={upstream_detail[:300]}"
+            )
+
             if response.status_code == 401:
                 message = (
                     "Garena rejected the JWT (HTTP 401). The token generator "
@@ -675,15 +710,17 @@ def run_script():
                 )
             else:
                 message = f"Garena Endpoint returned HTTP {response.status_code}"
+
+            http_status = 502 if response.status_code >= 500 else response.status_code
             return jsonify({
                 "success": False,
                 "error": message,
+                "upstream_status": response.status_code,
                 "upstream_detail": upstream_detail[:500],
-                "status_code": response.status_code,
                 "stage": "garena",
                 "server": server,
                 "version": release_version
-            }), response.status_code
+            }), http_status
 
         raw_bytes = decompress_data(response.content)
 
