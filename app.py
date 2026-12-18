@@ -8,6 +8,9 @@ import re
 import time
 import base64
 import os
+import threading
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -20,7 +23,7 @@ app = Flask(__name__)
 
 VERSION_API = "https://ff-version.vercel.app/update"
 DECODER_API = "https://protobuf-decoder-seven.vercel.app/decode"
-JWT_API = "https://toxicff-jwt-ob56.vercel.app/token"
+JWT_API = os.getenv("JWT_API", "https://toxicff-jwt-ob56.vercel.app/token").strip()
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
@@ -69,13 +72,17 @@ VALID_EXTENSIONS = (
 
 SESSION = requests.Session()
 
+# Retry only safe GET requests for transient server errors. Never retry
+# HTTP 429 automatically, and never automatically replay Garena POST requests.
 retry_strategy = Retry(
-    total=3,
-    connect=3,
-    read=3,
+    total=2,
+    connect=2,
+    read=0,
+    status=0,
     backoff_factor=0.5,
-    status_forcelist=[429, 500, 502, 503, 504],
-    allowed_methods=["GET", "POST"],
+    status_forcelist=[],
+    allowed_methods=frozenset(["GET"]),
+    respect_retry_after_header=True,
     raise_on_status=False
 )
 
@@ -103,18 +110,16 @@ BASE_HEADERS = {
 # ============================================================
 
 # JWT generation can be slow, so do NOT use the old 10-second timeout.
-JWT_CONNECT_TIMEOUT = 10
-JWT_READ_TIMEOUT = 120
+JWT_CONNECT_TIMEOUT = float(os.getenv("JWT_CONNECT_TIMEOUT", "10"))
+JWT_READ_TIMEOUT = float(os.getenv("JWT_READ_TIMEOUT", "45"))
+JWT_TOTAL_WAIT = float(os.getenv("JWT_TOTAL_WAIT", "60"))
+JWT_RETRY_DELAY = float(os.getenv("JWT_RETRY_DELAY", "5"))
+JWT_MAX_ATTEMPTS = max(1, int(os.getenv("JWT_MAX_ATTEMPTS", "2")))
 
-# Maximum total time spent waiting for a usable JWT response.
-JWT_TOTAL_WAIT = 150
-
-# If the JWT API responds with HTTP 200 but no token yet,
-# wait this long before asking it again.
-JWT_RETRY_DELAY = 2.0
-
-# Maximum number of additional requests after an empty/incomplete response.
-JWT_MAX_ATTEMPTS = 6
+# A 429 response places this process in a cooldown. This is deliberately
+# not an automatic retry: the upstream provider must be allowed to recover.
+_jwt_cooldown_until = 0.0
+_jwt_cooldown_lock = threading.Lock()
 
 
 def safe_error_text(response):
@@ -147,189 +152,127 @@ def safe_error_text(response):
     return text[:1000] if text else f"HTTP {response.status_code}"
 
 
-def get_token(region_data, release_version):
-    """
-    Wait properly for the JWT API.
+def _retry_after_seconds(response, default=60.0):
+    """Read Retry-After as seconds or an HTTP date, with a safe upper bound."""
+    value = response.headers.get("Retry-After", "").strip()
+    if not value:
+        return default
+    try:
+        return max(1.0, min(float(value), 900.0))
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            seconds = (retry_at - datetime.now(timezone.utc)).total_seconds()
+            return max(1.0, min(seconds, 900.0))
+        except (TypeError, ValueError, OverflowError):
+            return default
 
-    Behaviour:
-    1. Give the JWT API up to JWT_READ_TIMEOUT seconds to respond.
-    2. If it returns an actual HTTP/API error, stop immediately and return it.
-    3. If it returns 200 but no usable token, retry after a short delay.
-    4. Never silently convert a JWT error into a generic auth failure.
-    5. Stop after JWT_TOTAL_WAIT seconds so the Flask request cannot hang forever.
 
-    Returns:
-        (token, None) on success
-        (None, error_message) on failure
-    """
+def get_token(region_data, release_version=None):
+    """Request a JWT without hammering an upstream service during rate limits."""
+    global _jwt_cooldown_until
 
-    # New JWT API accepts only uid and password.
-    # Do not send the Free Fire release version to this endpoint.
     from urllib.parse import urlencode
-    url = f"{JWT_API}?{urlencode({'uid': region_data['uid'], 'password': region_data['password']})}"
 
+    if not JWT_API:
+        return None, "JWT_API is not configured"
+    if not region_data.get("uid") or not region_data.get("password"):
+        return None, "JWT credentials are missing for the selected region"
+
+    with _jwt_cooldown_lock:
+        remaining_cooldown = _jwt_cooldown_until - time.monotonic()
+    if remaining_cooldown > 0:
+        return None, (
+            "JWT API is in rate-limit cooldown. Try again in "
+            f"approximately {int(remaining_cooldown + 0.99)} seconds."
+        )
+
+    # The provider's current interface expects uid/password query parameters.
+    url = f"{JWT_API}?{urlencode({'uid': region_data['uid'], 'password': region_data['password']})}"
     started = time.monotonic()
-    last_error = None
+    last_error = "JWT API did not return a usable token"
 
     for attempt in range(1, JWT_MAX_ATTEMPTS + 1):
-
-        elapsed = time.monotonic() - started
-        if elapsed >= JWT_TOTAL_WAIT:
+        remaining = JWT_TOTAL_WAIT - (time.monotonic() - started)
+        if remaining <= 0:
             break
-
-        # Remaining overall time. The read timeout is capped so that
-        # the total wait remains controlled.
-        remaining = max(1, JWT_TOTAL_WAIT - elapsed)
-        read_timeout = min(JWT_READ_TIMEOUT, remaining)
+        timeout = (min(JWT_CONNECT_TIMEOUT, remaining), min(JWT_READ_TIMEOUT, remaining))
 
         try:
-            print(
-                f"[JWT] Request {attempt}/{JWT_MAX_ATTEMPTS} "
-                f"for {region_data['uid']} "
-                f"(timeout={read_timeout:.1f}s)"
-            )
+            response = SESSION.get(url, timeout=timeout)
+            print(f"[JWT] HTTP {response.status_code}; attempt {attempt}/{JWT_MAX_ATTEMPTS}")
 
-            response = SESSION.get(
-                url,
-                timeout=(JWT_CONNECT_TIMEOUT, read_timeout)
-            )
-
-            print(
-                f"[JWT] HTTP {response.status_code} "
-                f"after {time.monotonic() - started:.2f}s"
-            )
-
-            # --------------------------------------------------------
-            # REAL HTTP ERROR
-            # --------------------------------------------------------
-            if response.status_code >= 400:
-                error_text = safe_error_text(response)
-
-                # Retry only temporary server-side errors.
-                if response.status_code in (408, 425, 429, 500, 502, 503, 504):
-                    last_error = (
-                        f"JWT API temporary error "
-                        f"HTTP {response.status_code}: {error_text}"
+            if response.status_code == 429:
+                wait_seconds = _retry_after_seconds(response)
+                with _jwt_cooldown_lock:
+                    _jwt_cooldown_until = max(
+                        _jwt_cooldown_until, time.monotonic() + wait_seconds
                     )
-
-                    if time.monotonic() - started < JWT_TOTAL_WAIT:
-                        time.sleep(JWT_RETRY_DELAY)
-                        continue
-
                 return None, (
-                    f"JWT API returned HTTP {response.status_code}: "
-                    f"{error_text}"
+                    "JWT API rate limited this application (HTTP 429). "
+                    f"Wait approximately {int(wait_seconds + 0.99)} seconds "
+                    "before trying again. No repeated request was sent."
                 )
 
-            # --------------------------------------------------------
-            # SUCCESS RESPONSE
-            # --------------------------------------------------------
+            if response.status_code >= 400:
+                detail = safe_error_text(response)
+                if response.status_code in (408, 425, 500, 502, 503, 504):
+                    last_error = f"JWT API temporary error HTTP {response.status_code}: {detail}"
+                    if attempt < JWT_MAX_ATTEMPTS:
+                        time.sleep(min(JWT_RETRY_DELAY * attempt, 15.0))
+                        continue
+                else:
+                    return None, f"JWT API returned HTTP {response.status_code}: {detail}"
+                break
+
             try:
                 data = response.json()
             except ValueError:
                 data = None
 
-            # Some JWT services return the token as plain text instead of JSON.
-            if data is None:
-                plain_token = (response.text or "").strip().strip('"')
-                if plain_token.count(".") == 2 and len(plain_token) > 50:
-                    print(f"[JWT] Plain-text token received on attempt {attempt}")
-                    return plain_token, None
-
+            token = None
             if isinstance(data, str):
-                plain_token = data.strip()
-                if plain_token.count(".") == 2 and len(plain_token) > 50:
-                    print(f"[JWT] String token received on attempt {attempt}")
-                    return plain_token, None
-
-            if isinstance(data, dict):
-
-                # Token available -> proceed immediately.
-                # Accept the normal {"token": "..."} response and a few
-                # common wrappers such as {"data": {"token": "..."}}.
+                token = data.strip()
+            elif isinstance(data, dict):
                 token = data.get("token")
-
                 if not token and isinstance(data.get("data"), dict):
                     token = data["data"].get("token")
-
                 if not token and isinstance(data.get("result"), dict):
                     token = data["result"].get("token")
+                if not token:
+                    for key in ("error", "message", "detail", "msg", "reason"):
+                        if data.get(key) not in (None, ""):
+                            return None, f"JWT API error: {str(data[key])[:500]}"
+            elif data is None:
+                token = (response.text or "").strip().strip('"')
 
-                if isinstance(token, str):
-                    token = token.strip()
-
-                if token:
-                    print(
-                        f"[JWT] Token received successfully "
-                        f"on attempt {attempt}"
-                    )
+            if isinstance(token, str):
+                token = token.strip()
+                # This endpoint is expected to return a JWT (three segments).
+                # Reject plain error text accidentally returned with HTTP 200.
+                if token.count(".") == 2 and all(token.split(".")):
+                    print(f"[JWT] JWT received on attempt {attempt}")
                     return token, None
 
-                # API may explicitly report an application-level error
-                # while still using HTTP 200.
-                api_error = None
-
-                for key in (
-                    "error",
-                    "message",
-                    "detail",
-                    "msg",
-                    "reason"
-                ):
-                    value = data.get(key)
-                    if value not in (None, ""):
-                        api_error = str(value)
-                        break
-
-                if api_error:
-                    return None, f"JWT API error: {api_error}"
-
-            # --------------------------------------------------------
-            # EMPTY / INCOMPLETE RESPONSE
-            # --------------------------------------------------------
-            # HTTP response arrived, but there is no token yet.
-            # Wait and ask again instead of immediately failing.
             last_error = (
-                "JWT API responded, but no usable token was returned"
+                "JWT API returned HTTP 200 but no valid three-part JWT was present"
             )
 
-        except requests.exceptions.ReadTimeout:
-            last_error = (
-                f"JWT API did not finish responding within "
-                f"{read_timeout:.1f}s"
-            )
-
-        except requests.exceptions.ConnectTimeout:
-            last_error = "Connection timeout while contacting JWT API"
-
-        except requests.exceptions.ConnectionError as exc:
-            last_error = f"JWT connection error: {str(exc)}"
-
+        except requests.exceptions.Timeout:
+            last_error = "JWT API request timed out"
         except requests.exceptions.RequestException as exc:
-            last_error = f"JWT request error: {str(exc)}"
-
+            # Avoid printing URLs or credentials in exception logs.
+            last_error = f"JWT network request failed: {type(exc).__name__}"
         except Exception as exc:
-            last_error = f"JWT processing error: {str(exc)}"
-
-        # ------------------------------------------------------------
-        # RETRY EMPTY / TEMPORARY RESPONSE
-        # ------------------------------------------------------------
-        if time.monotonic() - started >= JWT_TOTAL_WAIT:
-            break
+            last_error = f"JWT response processing failed: {type(exc).__name__}"
 
         if attempt < JWT_MAX_ATTEMPTS:
-            print(
-                f"[JWT] No usable token yet. "
-                f"Waiting {JWT_RETRY_DELAY}s before retry..."
-            )
-            time.sleep(JWT_RETRY_DELAY)
+            time.sleep(min(JWT_RETRY_DELAY * attempt, 15.0))
 
-    total = time.monotonic() - started
-
-    return None, (
-        f"JWT token was not received after {total:.1f}s. "
-        f"{last_error or 'Unknown JWT API error'}"
-    )
+    elapsed = time.monotonic() - started
+    return None, f"JWT token was not received after {elapsed:.1f}s. {last_error}"
 
 
 # ============================================================
@@ -838,7 +781,7 @@ def after_request(response):
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=5000,
-        debug=True,
+        port=int(os.getenv("PORT", "5000")),
+        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
         threaded=True
     )
