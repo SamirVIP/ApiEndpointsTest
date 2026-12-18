@@ -232,9 +232,10 @@ def get_token(region_data, release_version=None):
             except ValueError:
                 data = None
 
-            # Providers use different response names and nesting levels.
-            # Search only known token fields; never treat arbitrary text as a JWT.
-            token_keys = ("token", "jwt", "access_token", "accessToken", "auth_token")
+            # This provider returns the Garena JWT under `jwt_token`. Its `access_token`
+            # field may be an opaque value, so only accept fields that are actually
+            # three-part JWT strings. Search nested wrappers without logging secrets.
+            token_keys = ("jwt_token", "token", "jwt", "access_token", "accessToken", "auth_token")
             error_keys = ("error", "message", "detail", "msg", "reason")
 
             def is_jwt(value):
