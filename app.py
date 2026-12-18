@@ -29,7 +29,7 @@ CLIENTS = {
 }
 
 REGIONS = {
-    "ind": {"client": CLIENTS["client_ind"], "uid": "4258906717", "password": "RockingGamerz65-1WDTR63DX"},
+    "ind": {"client": CLIENTS["client_ind"], "uid": "4836172902", "password": "RAGHAV_RAGHAV_duQOYin3"},
     "br": {"client": CLIENTS["client_us"], "uid": "4113330289", "password": "FA684A835410A8AFFE785552154AD87A4CB928C03D8870DEE37AB7C019B2D162"},
     "na": {"client": CLIENTS["client_us"], "uid": "4139196327", "password": "FA680B796474B22907BFD3DF2AFA29577FA43C5B2068417AA24453F25212B854"},
     "sac": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
