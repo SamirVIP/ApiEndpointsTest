@@ -27,7 +27,7 @@ JWT_API = os.getenv("JWT_API", "https://toxicff-jwt-ob56.vercel.app/token").stri
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
-    "client_bp": "https://clientbp.ppmainecoonghj.com",
+    "client_bp": "https://loginbp.ppmainecoonghj.com",
     "client_us": "https://client.us.freefiremobile.com"
 }
 
