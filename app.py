@@ -32,21 +32,21 @@ CLIENTS = {
 }
 
 REGIONS = {
-    "ind": {"client": CLIENTS["client_ind"], "uid": "4836172902", "password": "RAGHAV_RAGHAV_duQOYin3"},
-    "br": {"client": CLIENTS["client_us"], "uid": "4113330289", "password": "FA684A835410A8AFFE785552154AD87A4CB928C03D8870DEE37AB7C019B2D162"},
-    "na": {"client": CLIENTS["client_us"], "uid": "4139196327", "password": "FA680B796474B22907BFD3DF2AFA29577FA43C5B2068417AA24453F25212B854"},
-    "sac": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
-    "latam": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
-    "mea": {"client": CLIENTS["client_bp"], "uid": "4103849657", "password": "EF315D040E99F9B63D79C7AEE6DC697F297D298EF384BAA4E50E003DB56514C4"},
-    "vn": {"client": CLIENTS["client_bp"], "uid": "3688702515", "password": "18E3450FC131F6414A775896EDA8075A37818FEFEE7A795ED4BC7764346A5EEF"},
-    "bd": {"client": CLIENTS["client_bp"], "uid": "4139230703", "password": "6C2D5409593C61CFD31CDA18146054D05E72F261F24343CDEA75AEF38ADF5C95"},
-    "pk": {"client": CLIENTS["client_bp"], "uid": "4139224003", "password": "1812098F2587DCAEF5CC21EAD93FAA751D212CD81C586CFD4B4F48C1B49D2A88"},
-    "sg": {"client": CLIENTS["client_bp"], "uid": "4139211052", "password": "3BA22FEF36B7118B9FB1E1EB3E5A6DD84BDE696BD66B494269496E9834F00F3B"},
-    "id": {"client": CLIENTS["client_bp"], "uid": "4109659017", "password": "7CE44389FE7D03FF892E682D00C5BE586B12789019CCCB466080CED41806DBAB"},
-    "cis": {"client": CLIENTS["client_bp"], "uid": "3437100093", "password": "BIQQMXFAUK7MU1BSFEN1EGSNFBVPMX46VQ5BE1TJHARZHGVAVHAKIXBHUMWIBF2J"},
-    "th": {"client": CLIENTS["client_bp"], "uid": "4113415247", "password": "2542DD73DD60B33E183C6A894F9F6A2FC7DAEC457B826C71D44BFD4470788BBB"},
-    "tw": {"client": CLIENTS["client_bp"], "uid": "4113375272", "password": "6AB01F7FB110A4C9EB95DBA21BD0E63E622DF8E566157811910F81E54394A17D"},
-    "eu": {"client": CLIENTS["client_bp"], "uid": "4139177376", "password": "E29B0A5C48E8B426BE3E9D977927606842310E2F14EB108F2B5D7F73D9C4B105"}
+    "ind": {"client": CLIENTS["client_ind"], "uid": os.getenv("FF_IND_UID", ""), "password": os.getenv("FF_IND_PASSWORD", "")},
+    "br": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_BR_UID", ""), "password": os.getenv("FF_BR_PASSWORD", "")},
+    "na": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_NA_UID", ""), "password": os.getenv("FF_NA_PASSWORD", "")},
+    "sac": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_SAC_UID", ""), "password": os.getenv("FF_SAC_PASSWORD", "")},
+    "latam": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_LATAM_UID", ""), "password": os.getenv("FF_LATAM_PASSWORD", "")},
+    "mea": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_MEA_UID", ""), "password": os.getenv("FF_MEA_PASSWORD", "")},
+    "vn": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_VN_UID", ""), "password": os.getenv("FF_VN_PASSWORD", "")},
+    "bd": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_BD_UID", ""), "password": os.getenv("FF_BD_PASSWORD", "")},
+    "pk": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_PK_UID", ""), "password": os.getenv("FF_PK_PASSWORD", "")},
+    "sg": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_SG_UID", ""), "password": os.getenv("FF_SG_PASSWORD", "")},
+    "id": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_ID_UID", ""), "password": os.getenv("FF_ID_PASSWORD", "")},
+    "cis": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_CIS_UID", ""), "password": os.getenv("FF_CIS_PASSWORD", "")},
+    "th": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_TH_UID", ""), "password": os.getenv("FF_TH_PASSWORD", "")},
+    "tw": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_TW_UID", ""), "password": os.getenv("FF_TW_PASSWORD", "")},
+    "eu": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_EU_UID", ""), "password": os.getenv("FF_EU_PASSWORD", "")}
 }
 
 ENDPOINT_HEX_PAYLOADS = {
@@ -709,7 +709,7 @@ def run_script():
                     "is authorized and current."
                 )
             else:
-                message = f"Garena Endpoint returned HTTP {response.status_code}"
+                message = f"Garena Endpoint returned HTTP {response.status_code}: {upstream_detail[:300]}"
 
             http_status = 502 if response.status_code >= 500 else response.status_code
             return jsonify({
