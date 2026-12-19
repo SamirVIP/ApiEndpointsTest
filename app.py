@@ -23,7 +23,7 @@ JWT_API = "https://jwt-ob56.onrender.com/token"
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
-    "client_bp": "http://loginbp.ppmainecoonghj.com",
+    "client_bp": "https://loginbp.ppmainecoonghj.com",
     "client_us": "https://client.us.freefiremobile.com"
 }
 
