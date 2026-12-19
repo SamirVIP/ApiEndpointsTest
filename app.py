@@ -7,10 +7,6 @@ import json
 import re
 import time
 import base64
-import os
-import threading
-from datetime import datetime, timezone
-from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -23,30 +19,30 @@ app = Flask(__name__)
 
 VERSION_API = "https://ff-version.vercel.app/update"
 DECODER_API = "https://protobuf-decoder-seven.vercel.app/decode"
-JWT_API = os.getenv("JWT_API", "https://jwt-ob56.onrender.com/token").strip()
+JWT_API = "https://jwt-ob56.onrender.com/token"
 
 CLIENTS = {
     "client_ind": "https://client.ind.freefiremobile.com",
-    "client_bp": "https://loginbp.ppmainecoonghj.com",
+    "client_bp": "https://clientbp.ppmainecoonghj.com",
     "client_us": "https://client.us.freefiremobile.com"
 }
 
 REGIONS = {
-    "ind": {"client": CLIENTS["client_ind"], "uid": os.getenv("FF_IND_UID", ""), "password": os.getenv("FF_IND_PASSWORD", "")},
-    "br": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_BR_UID", ""), "password": os.getenv("FF_BR_PASSWORD", "")},
-    "na": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_NA_UID", ""), "password": os.getenv("FF_NA_PASSWORD", "")},
-    "sac": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_SAC_UID", ""), "password": os.getenv("FF_SAC_PASSWORD", "")},
-    "latam": {"client": CLIENTS["client_us"], "uid": os.getenv("FF_LATAM_UID", ""), "password": os.getenv("FF_LATAM_PASSWORD", "")},
-    "mea": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_MEA_UID", ""), "password": os.getenv("FF_MEA_PASSWORD", "")},
-    "vn": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_VN_UID", ""), "password": os.getenv("FF_VN_PASSWORD", "")},
-    "bd": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_BD_UID", ""), "password": os.getenv("FF_BD_PASSWORD", "")},
-    "pk": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_PK_UID", ""), "password": os.getenv("FF_PK_PASSWORD", "")},
-    "sg": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_SG_UID", ""), "password": os.getenv("FF_SG_PASSWORD", "")},
-    "id": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_ID_UID", ""), "password": os.getenv("FF_ID_PASSWORD", "")},
-    "cis": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_CIS_UID", ""), "password": os.getenv("FF_CIS_PASSWORD", "")},
-    "th": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_TH_UID", ""), "password": os.getenv("FF_TH_PASSWORD", "")},
-    "tw": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_TW_UID", ""), "password": os.getenv("FF_TW_PASSWORD", "")},
-    "eu": {"client": CLIENTS["client_bp"], "uid": os.getenv("FF_EU_UID", ""), "password": os.getenv("FF_EU_PASSWORD", "")}
+    "ind": {"client": CLIENTS["client_ind"], "uid": "4258906717", "password": "RockingGamerz65-1WDTR63DX"},
+    "br": {"client": CLIENTS["client_us"], "uid": "4113330289", "password": "FA684A835410A8AFFE785552154AD87A4CB928C03D8870DEE37AB7C019B2D162"},
+    "na": {"client": CLIENTS["client_us"], "uid": "4139196327", "password": "FA680B796474B22907BFD3DF2AFA29577FA43C5B2068417AA24453F25212B854"},
+    "sac": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
+    "latam": {"client": CLIENTS["client_us"], "uid": "4113343938", "password": "F7F739FCFB96A09B019D87C6B45174B76FAE406A4CD7A785F187E46C7F7A71FF"},
+    "mea": {"client": CLIENTS["client_bp"], "uid": "4103849657", "password": "EF315D040E99F9B63D79C7AEE6DC697F297D298EF384BAA4E50E003DB56514C4"},
+    "vn": {"client": CLIENTS["client_bp"], "uid": "3688702515", "password": "18E3450FC131F6414A775896EDA8075A37818FEFEE7A795ED4BC7764346A5EEF"},
+    "bd": {"client": CLIENTS["client_bp"], "uid": "4139230703", "password": "6C2D5409593C61CFD31CDA18146054D05E72F261F24343CDEA75AEF38ADF5C95"},
+    "pk": {"client": CLIENTS["client_bp"], "uid": "4139224003", "password": "1812098F2587DCAEF5CC21EAD93FAA751D212CD81C586CFD4B4F48C1B49D2A88"},
+    "sg": {"client": CLIENTS["client_bp"], "uid": "4139211052", "password": "3BA22FEF36B7118B9FB1E1EB3E5A6DD84BDE696BD66B494269496E9834F00F3B"},
+    "id": {"client": CLIENTS["client_bp"], "uid": "4109659017", "password": "7CE44389FE7D03FF892E682D00C5BE586B12789019CCCB466080CED41806DBAB"},
+    "cis": {"client": CLIENTS["client_bp"], "uid": "3437100093", "password": "BIQQMXFAUK7MU1BSFEN1EGSNFBVPMX46VQ5BE1TJHARZHGVAVHAKIXBHUMWIBF2J"},
+    "th": {"client": CLIENTS["client_bp"], "uid": "4113415247", "password": "2542DD73DD60B33E183C6A894F9F6A2FC7DAEC457B826C71D44BFD4470788BBB"},
+    "tw": {"client": CLIENTS["client_bp"], "uid": "4113375272", "password": "6AB01F7FB110A4C9EB95DBA21BD0E63E622DF8E566157811910F81E54394A17D"},
+    "eu": {"client": CLIENTS["client_bp"], "uid": "4139177376", "password": "E29B0A5C48E8B426BE3E9D977927606842310E2F14EB108F2B5D7F73D9C4B105"}
 }
 
 ENDPOINT_HEX_PAYLOADS = {
@@ -72,17 +68,13 @@ VALID_EXTENSIONS = (
 
 SESSION = requests.Session()
 
-# Retry only safe GET requests for transient server errors. Never retry
-# HTTP 429 automatically, and never automatically replay Garena POST requests.
 retry_strategy = Retry(
-    total=2,
-    connect=2,
-    read=0,
-    status=0,
+    total=3,
+    connect=3,
+    read=3,
     backoff_factor=0.5,
-    status_forcelist=[],
-    allowed_methods=frozenset(["GET"]),
-    respect_retry_after_header=True,
+    status_forcelist=[429, 500, 502, 503, 504],
+    allowed_methods=["GET", "POST"],
     raise_on_status=False
 )
 
@@ -110,16 +102,18 @@ BASE_HEADERS = {
 # ============================================================
 
 # JWT generation can be slow, so do NOT use the old 10-second timeout.
-JWT_CONNECT_TIMEOUT = float(os.getenv("JWT_CONNECT_TIMEOUT", "10"))
-JWT_READ_TIMEOUT = float(os.getenv("JWT_READ_TIMEOUT", "45"))
-JWT_TOTAL_WAIT = float(os.getenv("JWT_TOTAL_WAIT", "60"))
-JWT_RETRY_DELAY = float(os.getenv("JWT_RETRY_DELAY", "5"))
-JWT_MAX_ATTEMPTS = max(1, int(os.getenv("JWT_MAX_ATTEMPTS", "2")))
+JWT_CONNECT_TIMEOUT = 10
+JWT_READ_TIMEOUT = 120
 
-# A 429 response places this process in a cooldown. This is deliberately
-# not an automatic retry: the upstream provider must be allowed to recover.
-_jwt_cooldown_until = 0.0
-_jwt_cooldown_lock = threading.Lock()
+# Maximum total time spent waiting for a usable JWT response.
+JWT_TOTAL_WAIT = 150
+
+# If the JWT API responds with HTTP 200 but no token yet,
+# wait this long before asking it again.
+JWT_RETRY_DELAY = 2.0
+
+# Maximum number of additional requests after an empty/incomplete response.
+JWT_MAX_ATTEMPTS = 6
 
 
 def safe_error_text(response):
@@ -152,190 +146,194 @@ def safe_error_text(response):
     return text[:1000] if text else f"HTTP {response.status_code}"
 
 
-def _retry_after_seconds(response, default=60.0):
-    """Read Retry-After as seconds or an HTTP date, with a safe upper bound."""
-    value = response.headers.get("Retry-After", "").strip()
-    if not value:
-        return default
-    try:
-        return max(1.0, min(float(value), 900.0))
-    except ValueError:
-        try:
-            retry_at = parsedate_to_datetime(value)
-            if retry_at.tzinfo is None:
-                retry_at = retry_at.replace(tzinfo=timezone.utc)
-            seconds = (retry_at - datetime.now(timezone.utc)).total_seconds()
-            return max(1.0, min(seconds, 900.0))
-        except (TypeError, ValueError, OverflowError):
-            return default
+def get_token(region_data, release_version):
+    """
+    Wait properly for the JWT API.
 
+    Behaviour:
+    1. Give the JWT API up to JWT_READ_TIMEOUT seconds to respond.
+    2. If it returns an actual HTTP/API error, stop immediately and return it.
+    3. If it returns 200 but no usable token, retry after a short delay.
+    4. Never silently convert a JWT error into a generic auth failure.
+    5. Stop after JWT_TOTAL_WAIT seconds so the Flask request cannot hang forever.
 
-def get_token(region_data, release_version=None):
-    """Request a JWT without hammering an upstream service during rate limits."""
-    global _jwt_cooldown_until
+    Returns:
+        (token, None) on success
+        (None, error_message) on failure
+    """
 
+    # New JWT API accepts only uid and password.
+    # Do not send the Free Fire release version to this endpoint.
     from urllib.parse import urlencode
-
-    if not JWT_API:
-        return None, "JWT_API is not configured"
-    if not region_data.get("uid") or not region_data.get("password"):
-        return None, "JWT credentials are missing for the selected region"
-
-    with _jwt_cooldown_lock:
-        remaining_cooldown = _jwt_cooldown_until - time.monotonic()
-    if remaining_cooldown > 0:
-        return None, (
-            "JWT API is in rate-limit cooldown. Try again in "
-            f"approximately {int(remaining_cooldown + 0.99)} seconds."
-        )
-
-    # The provider's current interface expects uid/password query parameters.
     url = f"{JWT_API}?{urlencode({'uid': region_data['uid'], 'password': region_data['password']})}"
+
     started = time.monotonic()
-    last_error = "JWT API did not return a usable token"
+    last_error = None
 
     for attempt in range(1, JWT_MAX_ATTEMPTS + 1):
-        remaining = JWT_TOTAL_WAIT - (time.monotonic() - started)
-        if remaining <= 0:
+
+        elapsed = time.monotonic() - started
+        if elapsed >= JWT_TOTAL_WAIT:
             break
-        timeout = (min(JWT_CONNECT_TIMEOUT, remaining), min(JWT_READ_TIMEOUT, remaining))
+
+        # Remaining overall time. The read timeout is capped so that
+        # the total wait remains controlled.
+        remaining = max(1, JWT_TOTAL_WAIT - elapsed)
+        read_timeout = min(JWT_READ_TIMEOUT, remaining)
 
         try:
-            response = SESSION.get(url, timeout=timeout)
-            print(f"[JWT] HTTP {response.status_code}; attempt {attempt}/{JWT_MAX_ATTEMPTS}")
+            print(
+                f"[JWT] Request {attempt}/{JWT_MAX_ATTEMPTS} "
+                f"for {region_data['uid']} "
+                f"(timeout={read_timeout:.1f}s)"
+            )
 
-            if response.status_code == 429:
-                wait_seconds = _retry_after_seconds(response)
-                with _jwt_cooldown_lock:
-                    _jwt_cooldown_until = max(
-                        _jwt_cooldown_until, time.monotonic() + wait_seconds
+            response = SESSION.get(
+                url,
+                timeout=(JWT_CONNECT_TIMEOUT, read_timeout)
+            )
+
+            print(
+                f"[JWT] HTTP {response.status_code} "
+                f"after {time.monotonic() - started:.2f}s"
+            )
+
+            # --------------------------------------------------------
+            # REAL HTTP ERROR
+            # --------------------------------------------------------
+            if response.status_code >= 400:
+                error_text = safe_error_text(response)
+
+                # Retry only temporary server-side errors.
+                if response.status_code in (408, 425, 429, 500, 502, 503, 504):
+                    last_error = (
+                        f"JWT API temporary error "
+                        f"HTTP {response.status_code}: {error_text}"
                     )
+
+                    if time.monotonic() - started < JWT_TOTAL_WAIT:
+                        time.sleep(JWT_RETRY_DELAY)
+                        continue
+
                 return None, (
-                    "JWT API rate limited this application (HTTP 429). "
-                    f"Wait approximately {int(wait_seconds + 0.99)} seconds "
-                    "before trying again. No repeated request was sent."
+                    f"JWT API returned HTTP {response.status_code}: "
+                    f"{error_text}"
                 )
 
-            if response.status_code >= 400:
-                detail = safe_error_text(response)
-                if response.status_code in (408, 425, 500, 502, 503, 504):
-                    last_error = f"JWT API temporary error HTTP {response.status_code}: {detail}"
-                    if attempt < JWT_MAX_ATTEMPTS:
-                        time.sleep(min(JWT_RETRY_DELAY * attempt, 15.0))
-                        continue
-                else:
-                    return None, f"JWT API returned HTTP {response.status_code}: {detail}"
-                break
-
+            # --------------------------------------------------------
+            # SUCCESS RESPONSE
+            # --------------------------------------------------------
             try:
                 data = response.json()
             except ValueError:
                 data = None
 
-            # This provider returns the Garena JWT under `jwt_token`. Its `access_token`
-            # field may be an opaque value, so only accept fields that are actually
-            # three-part JWT strings. Search nested wrappers without logging secrets.
-            token_keys = ("jwt_token", "token", "jwt", "access_token", "accessToken", "auth_token")
-            error_keys = ("error", "message", "detail", "msg", "reason")
+            # Some JWT services return the token as plain text instead of JSON.
+            if data is None:
+                plain_token = (response.text or "").strip().strip('"')
+                if plain_token.count(".") == 2 and len(plain_token) > 50:
+                    print(f"[JWT] Plain-text token received on attempt {attempt}")
+                    return plain_token, None
 
-            def is_jwt(value):
-                if not isinstance(value, str):
-                    return False
-                value = value.strip().strip('"')
-                parts = value.split(".")
-                return len(parts) == 3 and all(parts)
+            if isinstance(data, str):
+                plain_token = data.strip()
+                if plain_token.count(".") == 2 and len(plain_token) > 50:
+                    print(f"[JWT] String token received on attempt {attempt}")
+                    return plain_token, None
 
-            def find_jwt(obj, depth=0):
-                if depth > 8:
-                    return None
-                if isinstance(obj, str):
-                    return obj.strip().strip('"') if is_jwt(obj.strip().strip('"')) else None
-                if isinstance(obj, dict):
-                    # Prefer explicit token fields before descending into wrappers.
-                    for key in token_keys:
-                        value = obj.get(key)
-                        if is_jwt(value.strip().strip('"')) if isinstance(value, str) else False:
-                            return value.strip().strip('"')
-                    for value in obj.values():
-                        found = find_jwt(value, depth + 1)
-                        if found:
-                            return found
-                elif isinstance(obj, list):
-                    for value in obj:
-                        found = find_jwt(value, depth + 1)
-                        if found:
-                            return found
-                return None
-
-            token = find_jwt(data)
-            if not token and data is None:
-                plain_body = (response.text or "").strip().strip('"')
-                if is_jwt(plain_body):
-                    token = plain_body
-
-            if token:
-                print(f"[JWT] JWT received on attempt {attempt}")
-                return token, None
-
-            # Return safe diagnostics (JSON type and field names only); do not
-            # expose response bodies, credentials, or possible secret values.
             if isinstance(data, dict):
-                shape = "JSON object; fields=" + ",".join(str(k) for k in list(data.keys())[:20])
-                for key in error_keys:
-                    value = data.get(key)
-                    if isinstance(value, (str, int, float)) and str(value).strip():
-                        last_error = f"JWT API returned HTTP 200 without a JWT; provider message: {str(value)[:250]}"
-                        break
-                else:
-                    last_error = "JWT API returned HTTP 200 but no recognized JWT field was found (" + shape + ")"
-            elif isinstance(data, list):
-                last_error = f"JWT API returned HTTP 200 with a JSON list ({len(data)} item(s)) but no JWT"
-            elif isinstance(data, str):
-                last_error = "JWT API returned HTTP 200 with a string that is not a three-part JWT"
-            elif data is None:
-                content_type = response.headers.get("Content-Type", "unknown")
-                last_error = f"JWT API returned HTTP 200 but body was not valid JSON or JWT (Content-Type: {content_type})"
-            else:
-                last_error = f"JWT API returned HTTP 200 with unsupported response type: {type(data).__name__}"
 
-        except requests.exceptions.Timeout:
-            last_error = "JWT API request timed out"
+                # Token available -> proceed immediately.
+                # Accept the normal {"token": "..."} response and a few
+                # common wrappers such as {"data": {"token": "..."}}.
+                token = data.get("token")
+
+                if not token and isinstance(data.get("data"), dict):
+                    token = data["data"].get("token")
+
+                if not token and isinstance(data.get("result"), dict):
+                    token = data["result"].get("token")
+
+                if isinstance(token, str):
+                    token = token.strip()
+
+                if token:
+                    print(
+                        f"[JWT] Token received successfully "
+                        f"on attempt {attempt}"
+                    )
+                    return token, None
+
+                # API may explicitly report an application-level error
+                # while still using HTTP 200.
+                api_error = None
+
+                for key in (
+                    "error",
+                    "message",
+                    "detail",
+                    "msg",
+                    "reason"
+                ):
+                    value = data.get(key)
+                    if value not in (None, ""):
+                        api_error = str(value)
+                        break
+
+                if api_error:
+                    return None, f"JWT API error: {api_error}"
+
+            # --------------------------------------------------------
+            # EMPTY / INCOMPLETE RESPONSE
+            # --------------------------------------------------------
+            # HTTP response arrived, but there is no token yet.
+            # Wait and ask again instead of immediately failing.
+            last_error = (
+                "JWT API responded, but no usable token was returned"
+            )
+
+        except requests.exceptions.ReadTimeout:
+            last_error = (
+                f"JWT API did not finish responding within "
+                f"{read_timeout:.1f}s"
+            )
+
+        except requests.exceptions.ConnectTimeout:
+            last_error = "Connection timeout while contacting JWT API"
+
+        except requests.exceptions.ConnectionError as exc:
+            last_error = f"JWT connection error: {str(exc)}"
+
         except requests.exceptions.RequestException as exc:
-            # Avoid printing URLs or credentials in exception logs.
-            last_error = f"JWT network request failed: {type(exc).__name__}"
+            last_error = f"JWT request error: {str(exc)}"
+
         except Exception as exc:
-            last_error = f"JWT response processing failed: {type(exc).__name__}"
+            last_error = f"JWT processing error: {str(exc)}"
+
+        # ------------------------------------------------------------
+        # RETRY EMPTY / TEMPORARY RESPONSE
+        # ------------------------------------------------------------
+        if time.monotonic() - started >= JWT_TOTAL_WAIT:
+            break
 
         if attempt < JWT_MAX_ATTEMPTS:
-            time.sleep(min(JWT_RETRY_DELAY * attempt, 15.0))
+            print(
+                f"[JWT] No usable token yet. "
+                f"Waiting {JWT_RETRY_DELAY}s before retry..."
+            )
+            time.sleep(JWT_RETRY_DELAY)
 
-    elapsed = time.monotonic() - started
-    return None, f"JWT token was not received after {elapsed:.1f}s. {last_error}"
+    total = time.monotonic() - started
+
+    return None, (
+        f"JWT token was not received after {total:.1f}s. "
+        f"{last_error or 'Unknown JWT API error'}"
+    )
 
 
 # ============================================================
 # HELPERS
 # ============================================================
-
-def post_garena_with_retry(url, headers, raw_payload, allow_500_retry=False):
-    """Send a POST request to Garena with bounded backoff retry on transient 5xx errors."""
-    backoffs = (0.5, 1.5)
-    response = None
-    for attempt in range(len(backoffs) + 1):
-        response = SESSION.post(
-            url,
-            headers=headers,
-            data=raw_payload,
-            timeout=(10, 30),
-        )
-        retryable = response.status_code in (502, 503, 504) or (
-            allow_500_retry and response.status_code == 500
-        )
-        if not retryable or attempt == len(backoffs):
-            return response
-        time.sleep(backoffs[attempt])
-    return response
-
 
 def decompress_data(data):
     try:
@@ -399,7 +397,7 @@ def sanitize_and_format_url(val):
     if not val or not isinstance(val, str):
         return None
 
-    cleaned = val.strip(\'\'"* \t\n\r\')
+    cleaned = val.strip('\'"* \t\n\r')
 
     if not cleaned:
         return None
@@ -543,7 +541,6 @@ def run_script():
         server = request.args.get("server", "ind").lower()
         api_name = request.args.get("name")
         version_param = request.args.get("version")
-        payload_override = (request.args.get("payload") or "").strip()
 
         if server not in REGIONS:
             return jsonify({
@@ -562,9 +559,8 @@ def run_script():
         )
 
         clean_api_name = api_path.split("/")[-1]
-        allow_500_retry = clean_api_name.lower().startswith("get")
 
-        payload_hex = payload_override or get_payload_for_endpoint(
+        payload_hex = get_payload_for_endpoint(
             clean_api_name
         )
 
@@ -610,11 +606,11 @@ def run_script():
         try:
             raw_payload = binascii.unhexlify(payload_hex)
 
-            response = post_garena_with_retry(
+            response = SESSION.post(
                 url,
-                headers,
-                raw_payload,
-                allow_500_retry=allow_500_retry
+                headers=headers,
+                data=raw_payload,
+                timeout=(10, 30)
             )
 
         except requests.exceptions.Timeout:
@@ -631,12 +627,6 @@ def run_script():
                 "error": f"Garena Connection Fault: {str(req_err)}",
                 "stage": "garena"
             }), 502
-
-        except (binascii.Error, ValueError) as hex_err:
-            return jsonify({
-                "error": f"Invalid hex payload: {str(hex_err)}",
-                "stage": "payload"
-            }), 400
 
         # ========================================================
         # TOKEN REFRESH ON 401
@@ -666,11 +656,11 @@ def run_script():
             headers["Authorization"] = f"Bearer {token}"
 
             try:
-                response = post_garena_with_retry(
+                response = SESSION.post(
                     url,
-                    headers,
-                    raw_payload,
-                    allow_500_retry=allow_500_retry
+                    headers=headers,
+                    data=raw_payload,
+                    timeout=(10, 30)
                 )
 
             except requests.exceptions.Timeout:
@@ -690,37 +680,15 @@ def run_script():
         # ========================================================
 
         if response.status_code != 200:
-            # Include a short upstream explanation for diagnosis, but never
-            # include request headers or the bearer token in the response.
-            upstream_detail = safe_error_text(response)
-            content_type = response.headers.get("Content-Type", "unknown")
-            print(
-                f"[GARANA] HTTP {response.status_code} server={server} "
-                f"path={api_path} ver={release_version} ct={content_type} "
-                f"bytes={len(response.content)} detail={upstream_detail[:300]}"
-            )
-
-            if response.status_code == 401:
-                message = (
-                    "Garena rejected the JWT (HTTP 401). The token generator "
-                    "may be returning an expired/invalid token, or the "
-                    "configured credentials/client region may not match. "
-                    "Check the Vercel function logs and confirm the JWT source "
-                    "is authorized and current."
-                )
-            else:
-                message = f"Garena Endpoint returned HTTP {response.status_code}: {upstream_detail[:300]}"
-
-            http_status = 502 if response.status_code >= 500 else response.status_code
             return jsonify({
                 "success": False,
-                "error": message,
-                "upstream_status": response.status_code,
-                "upstream_detail": upstream_detail[:500],
-                "stage": "garena",
-                "server": server,
-                "version": release_version
-            }), http_status
+                "error": (
+                    f"Garena Endpoint returned HTTP "
+                    f"{response.status_code}"
+                ),
+                "status_code": response.status_code,
+                "stage": "garena"
+            }), response.status_code
 
         raw_bytes = decompress_data(response.content)
 
@@ -856,7 +824,7 @@ def after_request(response):
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=int(os.getenv("PORT", "5000")),
-        debug=os.getenv("FLASK_DEBUG", "false").lower() == "true",
+        port=5000,
+        debug=True,
         threaded=True
     )
